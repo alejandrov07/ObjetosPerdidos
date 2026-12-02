@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tesoreria"
+version = "0.1.0"
+description = "Automatización de procesos de Tesorería (Pagos y Facturación)"
+requires-python = ">=3.9"
+dependencies = ["pandas>=1.5", "openpyxl>=3.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "tests"]

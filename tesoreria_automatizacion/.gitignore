@@ -1,0 +1,11 @@
+# Datos reales de Tesorería: nunca se versionan
+data/input/*
+data/reference/*
+data/output/*
+!data/**/.gitkeep
+
+.ipynb_checkpoints/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
