@@ -14,21 +14,6 @@ import config
 # -----------------------------------------------------------------------------
 # Paso 1: leer el reporte (reemplaza "Text To Columns")
 # -----------------------------------------------------------------------------
-def reparar_texto(texto):
-    """Corrige acentos dañados por codificación: 'Monto DÃ©bito' -> 'Monto Débito'.
-
-    Pasa cuando un texto guardado en UTF-8 se lee como Latin-1: cada letra con
-    acento se convierte en dos caracteres raros. Aquí se deshace esa confusión.
-    Si el texto ya está bien, se devuelve sin cambios.
-    """
-    for codificacion in ("cp1252", "latin-1"):
-        try:
-            return texto.encode(codificacion).decode("utf-8")
-        except (UnicodeEncodeError, UnicodeDecodeError):
-            continue
-    return texto
-
-
 def leer_reporte(ruta):
     """Lee el CSV ignorando los metadatos del inicio y la fila de Total del final."""
 
@@ -61,19 +46,15 @@ def leer_reporte(ruta):
     # Quitar la columna vacía que genera el delimitador extra al final de cada fila.
     df = df.loc[:, ~df.columns.str.startswith("Unnamed")]
 
-    # Reparar acentos "glitcheados" y quitar espacios sobrantes en encabezados y celdas.
-    df.columns = [reparar_texto(c).strip() for c in df.columns]
-    df = df.apply(lambda columna: columna.map(reparar_texto).str.strip())
-
-    # Usar los nombres oficiales de las columnas aunque el archivo los traiga
-    # con o sin acento, o con otras mayúsculas ("Monto Debito" -> "Monto Débito").
-    nombre_oficial = dict(zip(normalizar(config.COLUMNAS_ESPERADAS), config.COLUMNAS_ESPERADAS))
-    df.columns = [nombre_oficial.get(n, c) for n, c in zip(normalizar(list(df.columns)), df.columns)]
+    # Quitar espacios sobrantes en encabezados y celdas (el texto no se modifica).
+    df.columns = df.columns.str.strip()
+    df = df.apply(lambda columna: columna.str.strip())
 
     # Verificar que vengan todas las columnas esperadas.
     faltantes = [c for c in config.COLUMNAS_ESPERADAS if c not in df.columns]
     if faltantes:
-        raise ValueError(f"Faltan columnas en el archivo: {faltantes}")
+        raise ValueError(f"Faltan columnas en el archivo: {faltantes}. "
+                         f"Columnas encontradas: {list(df.columns)}")
 
     # Regla 1: quitar la fila de Total y las filas vacías.
     primera_columna = df[df.columns[0]]
@@ -98,7 +79,7 @@ def leer_reporte(ruta):
 def calcular_saldo(df):
     """Saldo = Monto Débito - Monto Crédito."""
     df = df.copy()
-    df["Saldo"] = (df["Monto Débito"] - df["Monto Crédito"]).round(2)
+    df["Saldo"] = (df[config.COLUMNA_DEBITO] - df[config.COLUMNA_CREDITO]).round(2)
     return df
 
 
@@ -186,8 +167,8 @@ def armar_resumen(leidos, excluidos, compensados, resultado):
         filas.append({
             "Etapa": nombre,
             "Registros": len(tabla),
-            "Monto Débito": round(tabla["Monto Débito"].sum(), 2),
-            "Monto Crédito": round(tabla["Monto Crédito"].sum(), 2),
+            config.COLUMNA_DEBITO: round(tabla[config.COLUMNA_DEBITO].sum(), 2),
+            config.COLUMNA_CREDITO: round(tabla[config.COLUMNA_CREDITO].sum(), 2),
             "Saldo": round(tabla["Saldo"].sum(), 2),
         })
     return pd.DataFrame(filas)
